@@ -112,7 +112,13 @@ def login():
     if request.method == "POST":
         db_connection = sqlite3.connect('db.sqlite')
         db = db_connection.cursor()
-        db.execute(f'SELECT id, name FROM users WHERE name = "{request.form['name']}" AND password = "{request.form['password']}"')
+        query = f'\
+            SELECT id, name FROM users\
+            WHERE name = "{request.form['name']}"\
+            AND password = "{request.form['password']}"\
+        '
+        print(query)
+        db.execute(query)
         query_results = db.fetchone()
         if query_results == None:
             return f'''
@@ -127,7 +133,6 @@ def login():
                 </ul>
 
             '''
-        print(query_results)
         response = redirect('/chat')
         response.set_cookie('id', str(query_results[0]))
         response.set_cookie('username', query_results[1])
@@ -142,17 +147,21 @@ def chat():
 
     db_connection = sqlite3.connect('db.sqlite')
     db = db_connection.cursor()
+
+    query = f'\
+        SELECT content, name  FROM messages\
+        INNER JOIN users\
+            ON messages.user_id = users.id\
+        WHERE name like "%{ request.args.get('filter') if request.args.get('filter') else ''}%"\
+        ORDER BY messages.id DESC\
+        LIMIT 50\
+    '
+
+    print(query)
     
     if request.method == 'GET':
-        db.execute(f'''
-            SELECT content, name  FROM messages
-            INNER JOIN users
-                ON messages.user_id = users.id
-            ORDER BY messages.id DESC
-            LIMIT 50
-        ''')
+        db.execute(query)
         query_results = db.fetchall()
-        print(query_results)
         messages_list = ''
         for message, username in query_results:
             messages_list = f'<dt>{username}</dt><dd>{message}</dd>' + messages_list
@@ -166,6 +175,11 @@ def chat():
                 <label for="message">Mensaxe: </label>
                 <input type="text" id="message" name="message" /><br>
                 <input type="submit" id="send" name="send" value="Enviar" />
+            </form>
+            <form action="" method="get">
+                <label for="filter">Filtrar por usuarios (ana, xan): </label>
+                <input type="text" id="filter" name="filter" value="{request.args.get('filter') if request.args.get('filter') else ''}"/><br>
+                <input type="submit" id="send" value="Filtrar" />
             </form>
         '''
 
